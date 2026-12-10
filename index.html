@@ -4,12 +4,16 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Saken Village · Front Office Dashboard</title>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.8.5/d3.min.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/topojson/3.0.2/topojson.min.js"></script>
+<link rel="preconnect" href="https://cdnjs.cloudflare.com" crossorigin>
+<link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Sans:wght@300;400;500&display=swap">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js" defer></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js" defer></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.8.5/d3.min.js" defer></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/topojson/3.0.2/topojson.min.js" defer></script>
 <style>
-@import url('https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Sans:wght@300;400;500&display=swap');
 :root{--bg:#060c17;--sf:#0c1520;--sf2:#111d2e;--bd:#1a2d42;--acc:#e8a020;--bl:#3b82f6;--gr:#10b981;--rd:#ef4444;--pu:#a855f7;--tx:#eef2f8;--mu:#5a7499;--mu2:#8ba4c0;}
 *{margin:0;padding:0;box-sizing:border-box;}
 body{font-family:'DM Sans',sans-serif;background:var(--bg);color:var(--tx);min-height:100vh;}
@@ -273,7 +277,7 @@ body{font-family:'DM Sans',sans-serif;background:var(--bg);color:var(--tx);min-h
       </div>
       <div class="g2">
         <div class="card"><div class="ch">Nationalities by Pax</div><div class="nlist" id="nat-list"></div></div>
-        <div class="card"><div class="ch">Pax Distribution</div><canvas id="ch-nat" style="max-height:360px"></canvas></div>
+        <div class="card"><div class="ch">Pax Distribution</div><div style="position:relative;height:360px"><canvas id="ch-nat"></canvas></div></div>
       </div>
     </div>
 
@@ -324,7 +328,7 @@ body{font-family:'DM Sans',sans-serif;background:var(--bg);color:var(--tx);min-h
       <div class="kpis" style="grid-template-columns:repeat(4,1fr)" id="co-kpis"></div>
       <div class="g12">
         <div class="card"><div class="ch">All Companies — Rooms &amp; Pax</div><div class="colist" id="co-list"></div></div>
-        <div class="card"><div class="ch">Top 12 by Room Count</div><canvas id="ch-co" style="max-height:440px"></canvas></div>
+        <div class="card"><div class="ch">Top 12 by Room Count</div><div style="position:relative;height:440px"><canvas id="ch-co"></canvas></div></div>
       </div>
     </div>
 
@@ -332,8 +336,8 @@ body{font-family:'DM Sans',sans-serif;background:var(--bg);color:var(--tx);min-h
     <div id="tab-rv" class="tab">
       <div class="kpis" style="grid-template-columns:repeat(3,1fr)" id="rev-kpis"></div>
       <div class="g2">
-        <div class="card"><div class="ch">Rack vs Charged by Unit Type</div><canvas id="ch-runit" style="max-height:260px"></canvas></div>
-        <div class="card"><div class="ch">Top 10 Companies by Revenue (SAR Charged)</div><canvas id="ch-rco" style="max-height:260px"></canvas></div>
+        <div class="card"><div class="ch">Rack vs Charged by Unit Type</div><div style="position:relative;height:260px"><canvas id="ch-runit"></canvas></div></div>
+        <div class="card"><div class="ch">Top 10 Companies by Revenue (SAR Charged)</div><div style="position:relative;height:260px"><canvas id="ch-rco"></canvas></div></div>
       </div>
     </div>
 
@@ -689,8 +693,7 @@ function buildWorldMap(){
   g.append('path').datum(d3.geoGraticule()()).attr('d',path)
     .attr('fill','none').attr('stroke','#0b1e30').attr('stroke-width',0.5);
 
-  fetch('https://cdn.jsdelivr.net/npm/world-atlas@2/countries-110m.json')
-  .then(r=>r.json()).then(world=>{
+  loadAtlas().then(world=>{
     const countries=topojson.feature(world,world.objects.countries);
 
     // Country fills
@@ -792,6 +795,13 @@ function buildNatBar(){
 // GUESTS TABLE
 // ══════════════════════════════════════════════════════════
 let allG=[];
+// The world map file is fetched once per page, not once per report.
+let ATLAS=null;
+function loadAtlas(){
+  if(!ATLAS)ATLAS=fetch('https://cdn.jsdelivr.net/npm/world-atlas@2/countries-110m.json')
+    .then(r=>r.json()).catch(e=>{ATLAS=null;throw e;});
+  return ATLAS;
+}
 function buildGuests(){
   allG=[...S.guests];
   const nats=[...new Set(allG.map(g=>g.nat).filter(Boolean))].sort();
@@ -817,21 +827,25 @@ function renderG(gs){
     <td style="color:var(--gr);font-family:Syne,sans-serif;font-size:12px">${g.charged.toFixed(2)}</td>
   </tr>`).join('');
   document.getElementById('g-lbl').textContent=`Showing ${gs.length} of ${allG.length} guests`;
+  G_ROWS=[...document.getElementById('g-body').rows];
+  G_KEYS=gs.map(g=>`${g.room} ${g.name} ${g.co} ${g.nat}`.toLowerCase());
 }
+let G_ROWS=[],G_KEYS=[];
 function filterG(){
   const q=document.getElementById('g-search').value.toLowerCase();
   const seg=document.getElementById('f-seg').value;
   const type=document.getElementById('f-type').value;
   const nat=document.getElementById('f-nat').value;
   const sob=document.getElementById('f-sob').value;
-  renderG(allG.filter(g=>{
-    if(seg&&g.seg!==seg)return false;
-    if(type&&g.type!==type)return false;
-    if(nat&&g.nat!==nat)return false;
-    if(sob&&g.sob!==sob)return false;
-    if(q&&!`${g.room} ${g.name} ${g.co} ${g.nat}`.toLowerCase().includes(q))return false;
-    return true;
-  }));
+  // Rows are built once in buildGuests; filtering only shows or hides them.
+  let shown=0;
+  allG.forEach((g,i)=>{
+    const ok=!(seg&&g.seg!==seg)&&!(type&&g.type!==type)&&!(nat&&g.nat!==nat)&&!(sob&&g.sob!==sob)&&!(q&&!G_KEYS[i].includes(q));
+    const row=G_ROWS[i];
+    if(row){const d=ok?'':'none';if(row.style.display!==d)row.style.display=d;}
+    if(ok)shown++;
+  });
+  document.getElementById('g-lbl').textContent=`Showing ${shown} of ${allG.length} guests`;
 }
 
 // ══════════════════════════════════════════════════════════
@@ -865,7 +879,6 @@ function buildCompanies(){
       plugins:{legend:{position:'bottom',labels:{color:'#8ba4c0',font:{size:11},padding:8}}},
       scales:{x:{ticks:{color:'#8ba4c0',font:{size:10}},grid:{color:'#1c2d44'}},y:{ticks:{color:'#8ba4c0',font:{size:9}},grid:{display:false}}}}
   });
-  document.getElementById('ch-co').style.maxHeight='440px';
 }
 
 // ══════════════════════════════════════════════════════════
